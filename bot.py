@@ -28,6 +28,15 @@ def upscale_image(image_bytes: bytes) -> bytes:
         img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
 
     arr = np.array(img).astype(np.float32) / 255.0
+    h, w, _ = arr.shape
+
+    # Выравниваем высоту и ширину до кратности 16 (иначе UpCunet падает на нечетных размерах)
+    mod = 16
+    pad_h = (mod - h % mod) % mod
+    pad_w = (mod - w % mod) % mod
+    if pad_h > 0 or pad_w > 0:
+        arr = np.pad(arr, ((0, pad_h), (0, pad_w), (0, 0)), mode="reflect")
+
     arr = np.transpose(arr, (2, 0, 1))
     arr = np.expand_dims(arr, axis=0)
 
@@ -36,8 +45,11 @@ def upscale_image(image_bytes: bytes) -> bytes:
     output = np.squeeze(output, axis=0)
     output = np.clip(output, 0.0, 1.0)
     output = np.transpose(output, (1, 2, 0))
-    output = (output * 255.0).round().astype(np.uint8)
 
+    # Обрезаем лишние пиксели, добавленные для кратности 16 (с учетом масштаба 2x)
+    output = output[: h * 2, : w * 2, :]
+
+    output = (output * 255.0).round().astype(np.uint8)
     out_img = Image.fromarray(output)
     out_buffer = io.BytesIO()
     out_img.save(out_buffer, format="PNG")
