@@ -17,7 +17,7 @@ dp = Dispatcher()
 
 providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
 session = ort.InferenceSession(MODEL_PATH, providers=providers)
-input_name = session.get_inputs().name
+input_name = next(iter(session.get_inputs())).name
 print("✅ Модель загружена! Процессоры:", session.get_providers())
 
 
@@ -31,7 +31,7 @@ def upscale_image(image_bytes: bytes) -> bytes:
     arr = np.transpose(arr, (2, 0, 1))
     arr = np.expand_dims(arr, axis=0)
 
-    output = session.run(None, {input_name: arr})
+    output = next(iter(session.run(None, {input_name: arr})))
 
     output = np.squeeze(output, axis=0)
     output = np.clip(output, 0.0, 1.0)
